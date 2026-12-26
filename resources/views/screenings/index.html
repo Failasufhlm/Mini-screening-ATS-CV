@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ATS CV Screening</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1c1f24; --muted:#6b7280; --line:#e5e7eb; --accent:#2563eb; --good:#16a34a; --bad:#dc2626; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111418; --card:#1a1e24; --text:#e8eaed; --muted:#9aa0a6; --line:#2c323a; --accent:#60a5fa; --good:#4ade80; --bad:#f87171; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width: 900px; margin: 0 auto; padding: 16px; }
+  h1 { margin: 8px 0 16px; } h3 { margin: 16px 0 6px; font-size: 15px; } h4 { margin: 14px 0 4px; font-size: 14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
+  .grid { display:grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+  @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+  label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
+  input, select { width:100%; padding:10px; border:1px solid var(--line); border-radius:8px; background:transparent; color:inherit; font:inherit; }
+  button { margin-top:16px; padding:11px 20px; border:0; border-radius:8px; background:var(--accent); color:#fff; font:inherit; cursor:pointer; }
+  .err { color:var(--bad); font-size:13px; margin-top:8px; }
+  .row { display:flex; justify-content:space-between; gap:12px; align-items:center; }
+  .score { font-size:30px; font-weight:700; } .score small { font-size:14px; color:var(--muted); font-weight:400; }
+  .badge { display:inline-block; padding:4px 12px; border-radius:99px; font-size:13px; font-weight:600; color:#fff; }
+  .badge.good { background:var(--good); } .badge.bad { background:var(--bad); }
+  .muted { color:var(--muted); }
+  ul { margin: 4px 0; padding-left: 20px; } ul.crit { list-style:none; padding:0; }
+  ul.crit li { padding: 3px 0; } li.ok > b { color:var(--good); } li.no > b { color:var(--bad); }
+  table { width:100%; border-collapse: collapse; margin-top:8px; }
+  td { padding:6px 4px; border-bottom:1px solid var(--line); vertical-align:top; } td:first-child { color:var(--muted); width:38%; }
+  summary { cursor:pointer; margin-top:14px; font-weight:600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>ATS CV Screening</h1>
+
+  <form class="card" method="POST" action="/screenings" enctype="multipart/form-data">
+    {{ csrf_field() }}
+    <strong>1. Ketentuan perusahaan</strong>
+    <div class="grid">
+      <div>
+        <label>Posisi yang dibuka</label>
+        <input name="job_title" value="{{ old('job_title', req.job_title) }}" required>
+        {% if error('job_title') %}<div class="err">{{ error('job_title') }}</div>{% endif %}
+      </div>
+      <div>
+        <label>Keyword / skill wajib (pisahkan dengan koma)</label>
+        <input name="keywords" value="{{ old('keywords', req.keywords) }}" placeholder="excel, recruitment, sql" required>
+        {% if error('keywords') %}<div class="err">{{ error('keywords') }}</div>{% endif %}
+      </div>
+      <div>
+        <label>Pendidikan minimal</label>
+        {% set edu = old('min_education', req.min_education) %}
+        <select name="min_education">
+          <option value="">Tidak ditentukan</option>
+          <option value="SMA" {% if edu == 'SMA' %}selected{% endif %}>SMA/SMK</option>
+          <option value="D3" {% if edu == 'D3' %}selected{% endif %}>D3</option>
+          <option value="S1" {% if edu == 'S1' %}selected{% endif %}>S1 / D4</option>
+          <option value="S2" {% if edu == 'S2' %}selected{% endif %}>S2</option>
+          <option value="S3" {% if edu == 'S3' %}selected{% endif %}>S3</option>
+        </select>
+      </div>
+      <div>
+        <label>Pengalaman minimal (tahun)</label>
+        <input name="min_years" type="number" step="0.5" min="0" value="{{ old('min_years', req.min_years) }}">
+        {% if error('min_years') %}<div class="err">{{ error('min_years') }}</div>{% endif %}
+      </div>
+      <div>
+        <label>IPK minimal</label>
+        <input name="min_gpa" type="number" step="0.01" min="0" max="4" value="{{ old('min_gpa', req.min_gpa) }}">
+        {% if error('min_gpa') %}<div class="err">{{ error('min_gpa') }}</div>{% endif %}
+      </div>
+      <div>
+        <label>Skor minimal agar dinyatakan cocok (1-100)</label>
+        <input name="pass_score" type="number" min="1" max="100" value="{{ old('pass_score', req.pass_score) }}">
+        {% if error('pass_score') %}<div class="err">{{ error('pass_score') }}</div>{% endif %}
+      </div>
+    </div>
+
+    <label style="margin-top:18px"><strong>2. Upload CV (PDF)</strong></label>
+    <input name="cv_file" type="file" accept="application/pdf" required>
+    {% if error('cv_file') %}<div class="err">{{ error('cv_file') }}</div>{% endif %}
+
+    <button type="submit">Baca CV &amp; Nilai</button>
+  </form>
+
+  {% for s in rows %}
+    <div class="card">
+      <div class="row">
+        <div>
+          <strong style="font-size:18px">{{ s.candidate_name }}</strong><br>
+          <span class="muted">Posisi: {{ s.job_title }} · {{ s.created_at }}</span>
+        </div>
+        <div style="text-align:right">
+          <span class="badge {% if s.fit %}good{% else %}bad{% endif %}">{{ s.verdict }}</span>
+          <div class="score">{{ s.score }}<small>/100</small></div>
+        </div>
+      </div>
+
+      <h3>Penilaian terhadap ketentuan perusahaan</h3>
+      <ul class="crit">
+        {% for c in s.result.criteria %}
+          <li class="{% if c.passed %}ok{% else %}no{% endif %}"><b>{% if c.passed %}✓{% else %}✗{% endif %}</b> {{ c.label }} <span class="muted">— {{ c.detail }}</span></li>
+        {% endfor %}
+      </ul>
+
+      <details {% if loop.first %}open{% endif %}>
+        <summary>Informasi yang terbaca dari CV</summary>
+        <table>
+          <tr><td>Nama</td><td>{{ s.result.name or '-' }}</td></tr>
+          <tr><td>Email</td><td>{{ s.result.email or '-' }}</td></tr>
+          <tr><td>Telepon</td><td>{{ s.result.phone or '-' }}</td></tr>
+          <tr><td>Pendidikan tertinggi</td><td>{{ s.result.education_level or '-' }}</td></tr>
+          <tr><td>IPK</td><td>{{ s.gpa_text }}</td></tr>
+          <tr><td>Perkiraan pengalaman kerja</td><td>{{ s.result.years_experience }} tahun</td></tr>
+        </table>
+        {% for sec in s.result.sections %}
+          <h4>{{ sec.title }}</h4>
+          <ul>
+            {% for line in sec.lines %}<li>{{ line }}</li>{% endfor %}
+          </ul>
+        {% endfor %}
+      </details>
+    </div>
+  {% endfor %}
+</main>
+</body>
+</html>

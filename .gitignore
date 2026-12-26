@@ -1,0 +1,5 @@
+target/
+vendor/
+node_modules/
+.env
+/storage/app/database.sqlite*
